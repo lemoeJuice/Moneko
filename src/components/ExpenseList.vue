@@ -23,7 +23,7 @@ function clearPressedExpense(): void {
 </script>
 
 <template>
-  <div v-if="expenses.length > 0" class="card expense-list">
+  <TransitionGroup v-if="expenses.length > 0" name="list-fade" tag="div" class="card expense-list">
     <button
       v-for="expense in expenses"
       :key="expense.id"
@@ -54,7 +54,7 @@ function clearPressedExpense(): void {
       <span class="expense-time">{{ formatTime(expense.timestamp) }}</span>
       <span class="expense-amount">{{ formatMoney(expense.amount) }}</span>
     </button>
-  </div>
+  </TransitionGroup>
   <div v-else class="card empty-state">
     <div class="empty-graphic" aria-hidden="true">
       <UiIcon name="empty-sheet" :size="32" :stroke-width="1.6" />

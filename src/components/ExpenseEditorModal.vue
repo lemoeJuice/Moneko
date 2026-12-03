@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { canToggleOneOff, categories, resolveOneOff } from '../constants/categories'
 import { useExpenseStore } from '../stores/expenseStore'
 import { formatDateTimeInput, timestampFromDateTimeInput } from '../utils/date'
@@ -8,20 +8,30 @@ import { forceResetViewport } from '../utils/viewport'
 import UiIcon, { type IconName } from './UiIcon.vue'
 import type { Expense } from '../types'
 
-const props = defineProps<{ expense: Expense }>()
+const props = defineProps<{ expense: Expense | null }>()
 const emit = defineEmits<{ close: [] }>()
 const expenseStore = useExpenseStore()
 
-const amount = ref((props.expense.amount / 100).toFixed(2))
-const categoryId = ref(props.expense.categoryId)
-const isOneOff = ref(props.expense.isOneOff)
-const note = ref(props.expense.note ?? '')
-const dateTime = ref(formatDateTimeInput(props.expense.timestamp))
+const amount = ref('')
+const categoryId = ref<Expense['categoryId']>(categories[0].id)
+const isOneOff = ref(false)
+const note = ref('')
+const dateTime = ref('')
 const errorMessage = ref('')
 const leftCategories = computed(() => categories.filter((category) => category.id !== 'subscription'))
 const subscriptionCategory = computed(() => categories.find((category) => category.id === 'subscription')!)
 const isOneOffEditable = computed(() => canToggleOneOff(categoryId.value))
 const effectiveIsOneOff = computed(() => resolveOneOff(categoryId.value, isOneOff.value))
+
+watch(() => props.expense, (expense) => {
+  if (!expense) return
+  amount.value = (expense.amount / 100).toFixed(2)
+  categoryId.value = expense.categoryId
+  isOneOff.value = expense.isOneOff
+  note.value = expense.note ?? ''
+  dateTime.value = formatDateTimeInput(expense.timestamp)
+  errorMessage.value = ''
+}, { immediate: true })
 
 function closeModal(): void {
   forceResetViewport()
@@ -29,6 +39,7 @@ function closeModal(): void {
 }
 
 async function save(): Promise<void> {
+  if (!props.expense) return
   const cents = parseAmountInput(amount.value)
   if (cents === null) {
     errorMessage.value = '请输入有效金额'
@@ -46,6 +57,7 @@ async function save(): Promise<void> {
 }
 
 async function remove(): Promise<void> {
+  if (!props.expense) return
   if (!window.confirm('确定删除这笔记录吗？删除后无法撤销。')) return
   await expenseStore.deleteExpense(props.expense.id)
   closeModal()
@@ -54,8 +66,9 @@ async function remove(): Promise<void> {
 
 <template>
   <Teleport to="body">
-    <div class="modal-backdrop" @click.self="closeModal">
-      <section class="modal" role="dialog" aria-modal="true" aria-labelledby="editor-title">
+    <Transition name="modal-fade">
+      <div v-if="expense" class="modal-backdrop" @click.self="closeModal">
+        <section class="modal" role="dialog" aria-modal="true" aria-labelledby="editor-title">
         <div class="modal-header">
           <h2 id="editor-title" class="modal-title">编辑这笔记录</h2>
           <button class="icon-button" type="button" aria-label="关闭" @click="closeModal">
@@ -129,7 +142,8 @@ async function remove(): Promise<void> {
             <button class="primary-button" type="button" @click="save">保存</button>
           </div>
         </div>
-      </section>
-    </div>
+        </section>
+      </div>
+    </Transition>
   </Teleport>
 </template>

@@ -287,7 +287,15 @@ function chartTick(ratio: number): string {
             @click="selectedDayKey = day.key"
             @keydown.enter="selectedDayKey = day.key"
           >
-            <rect class="chart-hit-area" :x="barX(index)" :y="chartTop" :width="barWidth()" :height="chartBottom - chartTop" fill="transparent" />
+            <rect
+              class="chart-hit-area"
+              :class="{ selected: selectedDay?.key === day.key }"
+              :x="barX(index) - 2"
+              :y="chartTop"
+              :width="barWidth() + 4"
+              :height="chartBottom - chartTop"
+              rx="4"
+            />
             <rect
               v-for="segment in day.segments"
               :key="segment.categoryId"
@@ -401,6 +409,8 @@ function chartTick(ratio: number): string {
 </template>
 
 <style scoped>
+.chart-hit-area { fill: transparent; transition: fill .18s ease; }
+.chart-hit-area.selected { fill: rgba(85, 163, 218, 0.12); }
 .chart-tip-category { display: inline-flex; align-items: center; gap: 4px; }
 .tip-category-icon { display: inline-flex; align-items: center; }
 .summary-category { display: flex; align-items: center; gap: 8px; min-width: 0; font-weight: 700; }

@@ -117,7 +117,6 @@ function handleTouchEnd(event: TouchEvent): void {
     <BottomNav v-model="activeView" />
 
     <ExpenseEditorModal
-      v-if="editingExpense"
       :expense="editingExpense"
       @close="editingExpense = null"
     />

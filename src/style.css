@@ -174,7 +174,14 @@ button:focus-visible, input:focus-visible, textarea:focus-visible {
   color: var(--blue-deep);
   font-size: 11px;
   font-weight: 750;
+  line-height: 1.2;
 }
+.today-pill-button {
+  border: 0;
+  transition: background-color .15s ease, transform .15s ease;
+}
+.today-pill-button:hover { background: #dceefa; }
+.today-pill-button:active { transform: scale(0.96); }
 .date-nav-actions { display: flex; gap: 6px; }
 
 .icon-button, .text-button {
@@ -566,7 +573,7 @@ button:focus-visible, input:focus-visible, textarea:focus-visible {
 /* Toast */
 .toast {
   position: fixed;
-  z-index: 20;
+  z-index: 1100;
   right: 16px;
   bottom: calc(84px + env(safe-area-inset-bottom));
   left: 16px;
@@ -585,6 +592,9 @@ button:focus-visible, input:focus-visible, textarea:focus-visible {
   color: var(--ink);
   font-size: 12px;
   font-weight: 700;
+  touch-action: none;
+  user-select: none;
+  transition: transform .18s ease, opacity .18s ease;
 }
 .toast button {
   padding: 5px 9px;
@@ -688,6 +698,33 @@ button:focus-visible, input:focus-visible, textarea:focus-visible {
   color: var(--cat-accent, var(--blue-deep));
   font-weight: 800;
 }
+.modal-fade-enter-active,
+.modal-fade-leave-active {
+  transition: opacity .18s ease;
+}
+.modal-fade-enter-active .modal,
+.modal-fade-leave-active .modal {
+  transition: opacity .18s ease, transform .18s ease;
+}
+.modal-fade-enter-from,
+.modal-fade-leave-to {
+  opacity: 0;
+}
+.modal-fade-enter-from .modal,
+.modal-fade-leave-to .modal {
+  opacity: 0;
+  transform: scale(0.985);
+}
+
+.list-fade-enter-active,
+.list-fade-leave-active {
+  transition: opacity .18s ease;
+}
+.list-fade-enter-from,
+.list-fade-leave-to {
+  opacity: 0;
+}
+
 .modal-actions { display: flex; justify-content: space-between; gap: 8px; margin-top: 21px; }
 .modal-actions-right { display: flex; gap: 8px; }
 

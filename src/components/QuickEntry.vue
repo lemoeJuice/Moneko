@@ -9,16 +9,19 @@ import UiIcon, { type IconName } from './UiIcon.vue'
 import type { Expense } from '../types'
 
 const props = defineProps<{ selectedDate: string }>()
-const emit = defineEmits<{ added: [expense: Expense] }>()
+const emit = defineEmits<{
+  added: [expense: Expense]
+  invalid: [message: string]
+}>()
 const expenseStore = useExpenseStore()
 
 const amount = ref('')
+const amountInput = ref<HTMLInputElement | null>(null)
 const note = ref('')
 const isOneOff = ref(false)
 const showSchedule = ref(false)
 const entryDate = ref(props.selectedDate)
 const entryTime = ref(timeInputFromTimestamp())
-const validationMessage = ref('')
 
 const leftCategories = computed(() => categories.filter((category) => category.id !== 'subscription'))
 const subscriptionCategory = computed(() => categories.find((category) => category.id === 'subscription')!)
@@ -29,13 +32,13 @@ watch(() => props.selectedDate, (date) => {
 
 function setScheduleVisibility(): void {
   showSchedule.value = !showSchedule.value
-  validationMessage.value = ''
 }
 
 async function save(categoryId: Expense['categoryId']): Promise<void> {
   const cents = parseAmountInput(amount.value)
   if (cents === null) {
-    validationMessage.value = '先输入一个有效金额'
+    emit('invalid', '先输入一个有效金额')
+    amountInput.value?.focus()
     return
   }
 
@@ -50,7 +53,6 @@ async function save(categoryId: Expense['categoryId']): Promise<void> {
   amount.value = ''
   note.value = ''
   isOneOff.value = false
-  validationMessage.value = ''
   forceResetViewport()
   emit('added', expense)
 }
@@ -63,6 +65,7 @@ async function save(categoryId: Expense['categoryId']): Promise<void> {
         <span class="currency-prefix">{{ currencySymbol }}</span>
         <input
           id="quick-entry-title"
+          ref="amountInput"
           v-model="amount"
           class="amount-input"
           inputmode="decimal"
@@ -70,7 +73,6 @@ async function save(categoryId: Expense['categoryId']): Promise<void> {
           autofocus
           placeholder="0.00"
           aria-label="支出金额"
-          @input="validationMessage = ''"
         />
       </div>
       <label class="one-off-pill-toggle" :class="{ active: isOneOff }">
@@ -125,6 +127,5 @@ async function save(categoryId: Expense['categoryId']): Promise<void> {
         <input v-model="entryTime" class="compact-input" type="time" aria-label="支出时间" />
       </div>
     </div>
-    <p v-if="validationMessage" class="validation-message">{{ validationMessage }}</p>
   </section>
 </template>

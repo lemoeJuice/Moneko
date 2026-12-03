@@ -2,6 +2,7 @@
 import { computed, onBeforeUnmount, ref } from 'vue'
 import QuickEntry from '../components/QuickEntry.vue'
 import ExpenseList from '../components/ExpenseList.vue'
+import ToastNotice from '../components/ToastNotice.vue'
 import UiIcon from '../components/UiIcon.vue'
 import { useExpenseStore } from '../stores/expenseStore'
 import { formatDateHeading, isToday, toDateKey } from '../utils/date'
@@ -14,6 +15,8 @@ const emit = defineEmits<{ edit: [expense: Expense] }>()
 const expenseStore = useExpenseStore()
 const selectedDate = ref(toDateKey())
 const toastVisible = ref(false)
+const toastMessage = ref('')
+const toastActionLabel = ref<string | undefined>(undefined)
 const showQuickEntry = ref(false)
 let toastTimer: number | undefined
 
@@ -28,10 +31,21 @@ function moveDate(offset: number): void {
   selectedDate.value = toDateKey(date.getTime())
 }
 
-function showToast(): void {
+function goToToday(): void {
+  selectedDate.value = toDateKey()
+}
+
+function showToast(message: string, actionLabel?: string, duration = 4200): void {
+  toastMessage.value = message
+  toastActionLabel.value = actionLabel
   toastVisible.value = true
   if (toastTimer) window.clearTimeout(toastTimer)
-  toastTimer = window.setTimeout(() => { toastVisible.value = false }, 4200)
+  toastTimer = window.setTimeout(() => { toastVisible.value = false }, duration)
+}
+
+function dismissToast(): void {
+  if (toastTimer) window.clearTimeout(toastTimer)
+  toastVisible.value = false
 }
 
 function closeQuickEntry(): void {
@@ -42,12 +56,16 @@ function closeQuickEntry(): void {
 function handleAdded(): void {
   forceResetViewport()
   showQuickEntry.value = false
-  showToast()
+  showToast('已记录，今天也照顾好自己', '撤销')
+}
+
+function handleInvalid(message: string): void {
+  showToast(message, undefined, 2800)
 }
 
 async function undo(): Promise<void> {
   await expenseStore.undoLastAdded()
-  toastVisible.value = false
+  dismissToast()
 }
 
 onBeforeUnmount(() => {
@@ -67,6 +85,7 @@ onBeforeUnmount(() => {
           <input v-model="selectedDate" class="date-picker-input" type="date" aria-label="选择查看日期" />
         </label>
         <span v-if="isToday(selectedDate)" class="today-pill">今天</span>
+        <button v-else class="today-pill today-pill-button" type="button" @click="goToToday">回到今天</button>
       </div>
       <div class="date-nav-actions">
         <button class="icon-button" type="button" aria-label="前一天" @click="moveDate(-1)">
@@ -105,28 +124,31 @@ onBeforeUnmount(() => {
     </section>
 
     <Teleport to="body">
-      <Transition name="toast">
-        <div v-if="toastVisible && isActive" class="toast">
-          <span>已记录，今天也照顾好自己</span>
-          <button type="button" @click="undo">撤销</button>
-        </div>
-      </Transition>
+      <ToastNotice
+        :visible="toastVisible && isActive"
+        :message="toastMessage"
+        :action-label="toastActionLabel"
+        @action="undo"
+        @dismiss="dismissToast"
+      />
 
       <button v-if="isActive" class="floating-add" type="button" aria-label="新增支出" @click="showQuickEntry = true">
         <UiIcon name="plus" :size="24" :stroke-width="2.4" />
       </button>
 
-      <div v-if="showQuickEntry && isActive" class="modal-backdrop" @click.self="closeQuickEntry">
-        <section class="modal entry-modal" role="dialog" aria-modal="true" aria-labelledby="new-entry-title">
-          <div class="modal-header">
-            <h2 id="new-entry-title" class="modal-title">新记录</h2>
-            <button class="icon-button" type="button" aria-label="关闭" @click="closeQuickEntry">
-              <UiIcon name="close" :size="17" :stroke-width="2.2" />
-            </button>
-          </div>
-          <QuickEntry :selected-date="selectedDate" @added="handleAdded" />
-        </section>
-      </div>
+      <Transition name="modal-fade">
+        <div v-if="showQuickEntry && isActive" class="modal-backdrop" @click.self="closeQuickEntry">
+          <section class="modal entry-modal" role="dialog" aria-modal="true" aria-labelledby="new-entry-title">
+            <div class="modal-header">
+              <h2 id="new-entry-title" class="modal-title">新记录</h2>
+              <button class="icon-button" type="button" aria-label="关闭" @click="closeQuickEntry">
+                <UiIcon name="close" :size="17" :stroke-width="2.2" />
+              </button>
+            </div>
+            <QuickEntry :selected-date="selectedDate" @added="handleAdded" @invalid="handleInvalid" />
+          </section>
+        </div>
+      </Transition>
     </Teleport>
   </div>
 </template>
