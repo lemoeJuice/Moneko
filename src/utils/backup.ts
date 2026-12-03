@@ -1,4 +1,4 @@
-import { getCategory, isCategoryId } from '../constants/categories'
+import { getCategory, normalizeCategoryId } from '../constants/categories'
 import type { BackupPayload, Expense } from '../types'
 import { toDateKey } from './date'
 
@@ -20,7 +20,7 @@ function isExpense(value: unknown): value is Expense {
     && typeof expense.amount === 'number'
     && Number.isSafeInteger(expense.amount)
     && expense.amount >= 0
-    && isCategoryId(expense.categoryId)
+    && normalizeCategoryId(expense.categoryId) !== null
     && typeof expense.isOneOff === 'boolean'
     && (expense.note === undefined || typeof expense.note === 'string')
     && typeof expense.timestamp === 'number'
@@ -51,7 +51,10 @@ export function parseBackup(text: string): BackupPayload {
   return {
     version: BACKUP_VERSION,
     exportedAt: typeof payload.exportedAt === 'number' ? payload.exportedAt : Date.now(),
-    expenses: payload.expenses
+    expenses: payload.expenses.map((expense) => ({
+      ...expense,
+      categoryId: normalizeCategoryId(expense.categoryId) ?? 'other'
+    }))
   }
 }
 

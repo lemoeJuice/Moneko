@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import { ref } from 'vue'
-import { categories } from '../constants/categories'
+import { computed, ref } from 'vue'
+import { canToggleOneOff, categories, resolveOneOff } from '../constants/categories'
 import { useExpenseStore } from '../stores/expenseStore'
 import { formatDateTimeInput, timestampFromDateTimeInput } from '../utils/date'
 import { parseAmountInput } from '../utils/currency'
@@ -18,6 +18,8 @@ const isOneOff = ref(props.expense.isOneOff)
 const note = ref(props.expense.note ?? '')
 const dateTime = ref(formatDateTimeInput(props.expense.timestamp))
 const errorMessage = ref('')
+const isOneOffEditable = computed(() => canToggleOneOff(categoryId.value))
+const effectiveIsOneOff = computed(() => resolveOneOff(categoryId.value, isOneOff.value))
 
 function closeModal(): void {
   forceResetViewport()
@@ -34,7 +36,7 @@ async function save(): Promise<void> {
   await expenseStore.updateExpense(props.expense.id, {
     amount: cents,
     categoryId: categoryId.value,
-    isOneOff: isOneOff.value,
+    isOneOff: effectiveIsOneOff.value,
     note: note.value,
     timestamp: timestampFromDateTimeInput(dateTime.value)
   })
@@ -63,12 +65,12 @@ async function remove(): Promise<void> {
           <label class="form-label" for="edit-amount">金额</label>
           <div class="edit-amount-row">
             <input id="edit-amount" v-model="amount" class="form-input" inputmode="decimal" />
-            <label class="one-off-pill-toggle edit-one-off-toggle" :class="{ active: isOneOff }">
-              <input v-model="isOneOff" type="checkbox" class="sr-only" />
+            <label class="one-off-pill-toggle edit-one-off-toggle" :class="{ active: effectiveIsOneOff, locked: !isOneOffEditable }">
+              <input v-model="isOneOff" type="checkbox" class="sr-only" :disabled="!isOneOffEditable" />
               <span class="pill-dot" aria-hidden="true">
-                <UiIcon v-if="isOneOff" name="check" :size="10" :stroke-width="3" />
+                <UiIcon v-if="effectiveIsOneOff" name="check" :size="10" :stroke-width="3" />
               </span>
-              <span class="pill-label">一次性</span>
+              <span class="pill-label">{{ categoryId === 'subscription' ? '按月摊销' : '一次性' }}</span>
             </label>
           </div>
         </div>

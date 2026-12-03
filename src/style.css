@@ -258,9 +258,13 @@ button:focus-visible, input:focus-visible, textarea:focus-visible {
   color: #fff;
 }
 .one-off-pill-toggle:active { transform: scale(0.96); }
+.one-off-pill-toggle.locked { opacity: 0.65; cursor: not-allowed; }
+.one-off-pill-toggle.locked:active { transform: none; }
 
 /* 分类按钮优化 */
 .category-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+.category-button-subscription { grid-column: 4; grid-row: 1 / 3; height: 100%; }
+.category-sub-hint { margin-top: 3px; color: var(--muted); font-size: 10px; font-weight: 600; }
 .category-button {
   display: flex;
   flex-direction: column;

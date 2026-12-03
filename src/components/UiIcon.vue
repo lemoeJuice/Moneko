@@ -7,7 +7,7 @@ export type IconName =
   | 'snack'
   | 'transport'
   | 'shopping'
-  | 'daily'
+  | 'subscription'
   | 'entertainment'
   | 'other'
   | 'chevron-left'
@@ -100,9 +100,11 @@ withDefaults(
       <line x1="3" y1="6" x2="21" y2="6" />
       <path d="M16 10a4 4 0 0 1-8 0" />
     </template>
-    <template v-else-if="name === 'daily'">
-      <path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" />
-      <polyline points="9 22 9 12 15 12 15 22" />
+    <template v-else-if="name === 'subscription'">
+      <path d="M17 2l4 4-4 4" />
+      <path d="M3 11v-1a4 4 0 0 1 4-4h14" />
+      <path d="M7 22l-4-4 4-4" />
+      <path d="M21 13v1a4 4 0 0 1-4 4H3" />
     </template>
     <template v-else-if="name === 'entertainment'">
       <rect x="2" y="6" width="20" height="12" rx="6" />

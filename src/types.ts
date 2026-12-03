@@ -3,7 +3,7 @@ export type CategoryId =
   | 'snack'
   | 'transport'
   | 'shopping'
-  | 'daily'
+  | 'subscription'
   | 'entertainment'
   | 'other'
 

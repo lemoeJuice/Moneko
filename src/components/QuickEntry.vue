@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import { ref, watch } from 'vue'
-import { categories } from '../constants/categories'
+import { computed, ref, watch } from 'vue'
+import { categories, resolveOneOff } from '../constants/categories'
 import { useExpenseStore } from '../stores/expenseStore'
 import { currencySymbol, parseAmountInput } from '../utils/currency'
 import { timeInputFromTimestamp, timestampFromBusinessDateTimeInput } from '../utils/date'
@@ -19,6 +19,9 @@ const showSchedule = ref(false)
 const entryDate = ref(props.selectedDate)
 const entryTime = ref(timeInputFromTimestamp())
 const validationMessage = ref('')
+
+const leftCategories = computed(() => categories.filter((category) => category.id !== 'subscription'))
+const subscriptionCategory = computed(() => categories.find((category) => category.id === 'subscription')!)
 
 watch(() => props.selectedDate, (date) => {
   entryDate.value = date
@@ -39,7 +42,7 @@ async function save(categoryId: Expense['categoryId']): Promise<void> {
   const expense = await expenseStore.addExpense({
     amount: cents,
     categoryId,
-    isOneOff: isOneOff.value,
+    isOneOff: resolveOneOff(categoryId, isOneOff.value),
     note: note.value,
     timestamp: timestampFromBusinessDateTimeInput(`${entryDate.value}T${entryTime.value}`)
   })
@@ -82,7 +85,7 @@ async function save(categoryId: Expense['categoryId']): Promise<void> {
 
     <div class="category-grid">
       <button
-        v-for="category in categories"
+        v-for="category in leftCategories"
         :key="category.id"
         class="category-button"
         type="button"
@@ -93,6 +96,18 @@ async function save(categoryId: Expense['categoryId']): Promise<void> {
           <UiIcon :name="category.icon as IconName" :size="21" :stroke-width="1.9" />
         </span>
         <span class="category-label">{{ category.label }}</span>
+      </button>
+      <button
+        class="category-button category-button-subscription"
+        type="button"
+        :style="{ '--cat-accent': subscriptionCategory.color, '--cat-soft': subscriptionCategory.softColor }"
+        @click="save(subscriptionCategory.id)"
+      >
+        <span class="category-icon-plate" aria-hidden="true">
+          <UiIcon :name="subscriptionCategory.icon as IconName" :size="23" :stroke-width="1.9" />
+        </span>
+        <span class="category-label">{{ subscriptionCategory.label }}</span>
+        <span class="category-sub-hint">按月摊销</span>
       </button>
     </div>
 

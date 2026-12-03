@@ -1,4 +1,5 @@
 import Dexie, { type Table } from 'dexie'
+import { normalizeCategoryId } from '../constants/categories'
 import type { Expense } from '../types'
 
 class MonekoDatabase extends Dexie {
@@ -9,6 +10,16 @@ class MonekoDatabase extends Dexie {
     this.version(1).stores({
       expenses: 'id, timestamp, categoryId, isOneOff, createdAt'
     })
+    this.version(2)
+      .stores({
+        expenses: 'id, timestamp, categoryId, isOneOff, createdAt'
+      })
+      .upgrade((tx) => tx.table('expenses').toCollection().modify((expense: Expense) => {
+        const normalized = normalizeCategoryId(expense.categoryId)
+        if (normalized && normalized !== expense.categoryId) {
+          expense.categoryId = normalized
+        }
+      }))
   }
 }
 
@@ -16,7 +27,11 @@ class ExpenseRepository {
   private readonly database = new MonekoDatabase()
 
   async list(): Promise<Expense[]> {
-    return this.database.expenses.orderBy('timestamp').reverse().toArray()
+    const items = await this.database.expenses.orderBy('timestamp').reverse().toArray()
+    return items.map((expense) => ({
+      ...expense,
+      categoryId: normalizeCategoryId(expense.categoryId) ?? 'other'
+    }))
   }
 
   async put(expense: Expense): Promise<void> {

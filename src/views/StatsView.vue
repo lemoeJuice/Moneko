@@ -7,6 +7,7 @@ import { useSettingsStore } from '../stores/settingsStore'
 import { formatMoney } from '../utils/currency'
 import { dateKeyFromOffset, dateKeyToDate, formatDateHeading, formatShortDate, toDateKey } from '../utils/date'
 import { countPeriodDays, getDefaultPeriodRange, getMaxPeriodEnd, getMinPeriodStart, isPeriodRangeValid, shiftPeriodEndpoint } from '../utils/period'
+import { computeCategoryDailyAverage, getPeriodSubscriptionEntries, getSubscriptionDayAmount } from '../utils/stats'
 import type { CategoryId, Expense } from '../types'
 
 interface ChartSegment {
@@ -67,6 +68,11 @@ const averageDays = computed(() => {
   return countPeriodDays(statsStartKey.value, averageEndKey.value)
 })
 
+const periodSubscriptions = computed(() => {
+  if (statsRangeIsInvalid.value) return []
+  return getPeriodSubscriptionEntries(expenseStore.expenses, statsStartKey.value, statsEndKey.value)
+})
+
 const chartDays = computed<ChartDay[]>(() => {
   if (statsRangeIsInvalid.value) return []
 
@@ -76,12 +82,19 @@ const chartDays = computed<ChartDay[]>(() => {
   const startTimestamp = startDate.getTime()
   for (let index = 0; index < rangeDays.value; index += 1) {
     const key = dateKeyFromOffset(index, startTimestamp)
-    const dailyExpenses = expenseStore.expenses.filter((expense) => !expense.isOneOff && toDateKey(expense.timestamp) === key)
+    const dailyExpenses = expenseStore.expenses.filter(
+      (expense) => expense.categoryId !== 'subscription' && !expense.isOneOff && toDateKey(expense.timestamp) === key
+    )
+    const subscriptionDayAmount = getSubscriptionDayAmount(periodSubscriptions.value, key)
     const segments = categories
-      .map((category) => ({
-        categoryId: category.id,
-        amount: dailyExpenses.filter((expense) => expense.categoryId === category.id).reduce((sum, expense) => sum + expense.amount, 0)
-      }))
+      .map((category) => {
+        const amount = category.id === 'subscription'
+          ? subscriptionDayAmount
+          : dailyExpenses
+              .filter((expense) => expense.categoryId === category.id)
+              .reduce((sum, expense) => sum + expense.amount, 0)
+        return { categoryId: category.id, amount }
+      })
       .filter((segment) => segment.amount > 0)
     result.push({ key, total: segments.reduce((sum, segment) => sum + segment.amount, 0), segments })
   }
@@ -91,14 +104,11 @@ const chartDays = computed<ChartDay[]>(() => {
 const chartScaleMax = computed(() => getChartScaleMax(Math.max(0, ...chartDays.value.map((day) => day.total))))
 const periodTotal = computed(() => chartDays.value.reduce((sum, day) => sum + day.total, 0))
 const selectedDay = computed(() => chartDays.value.find((day) => day.key === selectedDayKey.value) ?? chartDays.value[chartDays.value.length - 1])
-const averageTotal = computed(() => chartDays.value
-  .filter((day) => day.key <= averageEndKey.value)
-  .reduce((sum, day) => sum + day.total, 0))
 const periodStartKey = statsStartKey
 const periodEndKey = statsEndKey
 
 const periodOneOffs = computed(() => expenseStore.expenses
-  .filter((expense) => expense.isOneOff)
+  .filter((expense) => expense.categoryId !== 'subscription' && expense.isOneOff)
   .filter((expense) => {
     const key = toDateKey(expense.timestamp)
     return key >= periodStartKey.value && key <= periodEndKey.value
@@ -106,13 +116,45 @@ const periodOneOffs = computed(() => expenseStore.expenses
   .sort((a, b) => b.timestamp - a.timestamp))
 const oneOffTotal = computed(() => periodOneOffs.value.reduce((sum, expense) => sum + expense.amount, 0))
 
+const expensesInAvgWindow = computed(() => {
+  if (averageDays.value <= 0) return []
+  return expenseStore.expenses.filter((expense) => {
+    if (expense.categoryId === 'subscription') return false
+    const key = toDateKey(expense.timestamp)
+    return key >= statsStartKey.value && key <= averageEndKey.value
+  })
+})
+
+const subscriptionPeriodTotal = computed(() => periodSubscriptions.value.reduce((sum, entry) => sum + entry.periodAmount, 0))
+const subscriptionAverageTotal = computed(() => chartDays.value
+  .filter((day) => day.key <= averageEndKey.value)
+  .reduce((sum, day) => sum + (day.segments.find((segment) => segment.categoryId === 'subscription')?.amount ?? 0), 0))
+const subscriptionDailyAverage = computed(() => averageDays.value > 0 ? subscriptionAverageTotal.value / averageDays.value : 0)
+
 const categoryStats = computed(() => categories.map((category) => {
   const total = chartDays.value.reduce((sum, day) => sum + (day.segments.find((segment) => segment.categoryId === category.id)?.amount ?? 0), 0)
-  const averageTotal = chartDays.value
-    .filter((day) => day.key <= averageEndKey.value)
-    .reduce((sum, day) => sum + (day.segments.find((segment) => segment.categoryId === category.id)?.amount ?? 0), 0)
-  return { category, total, average: averageDays.value > 0 ? averageTotal / averageDays.value : 0 }
+  if (category.id === 'subscription') {
+    return {
+      category,
+      total,
+      average: subscriptionDailyAverage.value,
+      detailText: ''
+    }
+  }
+  const metrics = computeCategoryDailyAverage(expensesInAvgWindow.value, category.id, averageDays.value)
+  const detailText = metrics.regularCount > 0 && metrics.totalCount > metrics.regularCount
+    ? `含 ${metrics.totalCount - metrics.regularCount} 笔一次性补位`
+    : ''
+  return {
+    category,
+    total,
+    average: metrics.average,
+    detailText
+  }
 }))
+
+const dailyCostAverage = computed(() => categoryStats.value.reduce((sum, stat) => sum + stat.average, 0))
+const regularDailyAverage = computed(() => Math.max(0, dailyCostAverage.value - subscriptionDailyAverage.value))
 
 function resetDefaultRange(): void {
   const range = getDefaultPeriodRange(settingsStore.periodStartDay)
@@ -209,8 +251,12 @@ function chartTick(ratio: number): string {
         <div>
           <div class="chart-metrics">
             <div class="chart-metric">
-              <span class="chart-metric-label">日常支出</span>
-              <strong class="chart-total">{{ formatMoney(periodTotal) }}</strong>
+              <span class="chart-metric-label">常规消费</span>
+              <strong class="chart-total">{{ formatMoney(Math.round(periodTotal)) }}</strong>
+            </div>
+            <div class="chart-metric sub-metric">
+              <span class="chart-metric-label">订阅摊销</span>
+              <strong>{{ formatMoney(Math.round(subscriptionPeriodTotal)) }}</strong>
             </div>
             <div class="chart-metric one-off-metric">
               <span class="chart-metric-label">一次性</span>
@@ -225,7 +271,7 @@ function chartTick(ratio: number): string {
               </button>
             </span>
           </div>
-          <p class="section-subtitle">按天、按分类堆叠</p>
+          <p class="section-subtitle">日常支出与订阅按天堆叠</p>
         </div>
       </div>
 
@@ -264,7 +310,7 @@ function chartTick(ratio: number): string {
       <div v-if="selectedDay" class="chart-tip">
         <div class="chart-tip-head">
           <span>{{ formatDateHeading(selectedDay.key) }}</span>
-          <span class="chart-tip-total">{{ formatMoney(selectedDay.total) }}</span>
+          <span class="chart-tip-total">{{ formatMoney(Math.round(selectedDay.total)) }}</span>
         </div>
         <div v-if="selectedDay.segments.length > 0" class="chart-tip-categories">
           <span v-for="segment in selectedDay.segments" :key="segment.categoryId" class="chart-tip-category">
@@ -272,10 +318,10 @@ function chartTick(ratio: number): string {
               <UiIcon :name="getCategory(segment.categoryId).icon as IconName" :size="13" :stroke-width="2.2" />
             </span>
             <span>{{ getCategory(segment.categoryId).label }}</span>
-            <b>{{ formatMoney(segment.amount) }}</b>
+            <b>{{ formatMoney(Math.round(segment.amount)) }}</b>
           </span>
         </div>
-        <span v-else class="chart-tip-category">这一天没有日常支出</span>
+        <span v-else class="chart-tip-category">这一天没有常规消费</span>
       </div>
     </section>
 
@@ -283,25 +329,55 @@ function chartTick(ratio: number): string {
       <div class="average-hero">
         <div>
           <div class="average-label">平均每日生活成本</div>
-          <div class="average-value">{{ formatMoney(averageDays > 0 ? Math.round(averageTotal / averageDays) : 0, true) }}<span class="average-unit">/ 天</span></div>
+          <div class="average-value">{{ formatMoney(Math.round(dailyCostAverage), true) }}<span class="average-unit">/ 天</span></div>
         </div>
-        <div class="summary-caption">按 {{ averageDays }} 个自然日计算<br />不含一次性支出</div>
+        <div class="summary-caption">
+          按 {{ averageDays }} 个自然日计算<br />
+          日常 {{ formatMoney(Math.round(regularDailyAverage)) }} + 订阅 {{ formatMoney(Math.round(subscriptionDailyAverage)) }}
+        </div>
       </div>
       <div class="summary-table">
         <div class="summary-row header"><span>分类</span><span class="summary-amount">日均</span><span class="summary-amount">周期累计</span></div>
         <template v-for="stat in categoryStats" :key="stat.category.id">
-          <div v-if="stat.total > 0" class="summary-row">
+          <div v-if="stat.total > 0 || stat.average > 0" class="summary-row">
             <span class="summary-category">
               <span class="summary-category-icon" :style="{ color: stat.category.color, backgroundColor: stat.category.softColor }">
                 <UiIcon :name="stat.category.icon as IconName" :size="13" :stroke-width="2.2" />
               </span>
-              <span>{{ stat.category.label }}</span>
+              <span class="summary-category-text">
+                <span>{{ stat.category.label }}</span>
+                <span v-if="stat.detailText" class="summary-category-hint">{{ stat.detailText }}</span>
+              </span>
             </span>
             <span class="summary-amount">{{ formatMoney(Math.round(stat.average)) }}</span>
-            <span class="summary-amount">{{ formatMoney(stat.total) }}</span>
+            <span class="summary-amount">{{ formatMoney(Math.round(stat.total)) }}</span>
           </div>
         </template>
       </div>
+    </section>
+
+    <section class="card one-off-card section-block">
+      <div class="section-header">
+        <div>
+          <h2 class="section-title">订阅摊销</h2>
+          <p class="section-subtitle">从记账日起向后平摊一个月，按天计入生活成本</p>
+        </div>
+      </div>
+      <div class="sub-total">{{ formatMoney(Math.round(subscriptionPeriodTotal), true) }}</div>
+      <button v-for="entry in periodSubscriptions" :key="entry.expense.id" class="one-off-row" type="button" @click="emit('edit', entry.expense)">
+        <span class="one-off-date">{{ formatShortDate(entry.startKey) }}</span>
+        <span class="one-off-description">
+          <strong class="one-off-title">
+            <span class="one-off-icon-wrap" :style="{ color: getCategory(entry.expense.categoryId).color, backgroundColor: getCategory(entry.expense.categoryId).softColor }">
+              <UiIcon :name="getCategory(entry.expense.categoryId).icon as IconName" :size="13" :stroke-width="2.2" />
+            </span>
+            <span>{{ entry.expense.note || '月度订阅' }}</span>
+          </strong>
+          <span>{{ formatShortDate(entry.startKey) }} – {{ formatShortDate(entry.endKey) }} · 日均 {{ formatMoney(Math.round(entry.dailyAmount)) }} · 原额 {{ formatMoney(entry.expense.amount) }}</span>
+        </span>
+        <span class="sub-amount">{{ formatMoney(Math.round(entry.periodAmount)) }}</span>
+      </button>
+      <div v-if="periodSubscriptions.length === 0" class="empty-state">这个周期没有生效的订阅摊销</div>
     </section>
 
     <section class="card one-off-card section-block">
@@ -342,6 +418,11 @@ function chartTick(ratio: number): string {
   border-radius: 7px;
   flex-shrink: 0;
 }
+.summary-category-text { display: flex; flex-direction: column; min-width: 0; }
+.summary-category-hint { font-size: 10px; font-weight: 600; color: var(--muted); }
+.sub-metric strong { color: #2f8a93; }
+.sub-total { margin: 6px 0 14px; color: #2f8a93; font-size: 26px; font-weight: 850; letter-spacing: -.05em; }
+.sub-amount { color: #2f8a93; font-size: 13px; font-weight: 800; white-space: nowrap; }
 .one-off-row { width: 100%; border: 0; background: transparent; text-align: left; }
 .one-off-row:hover { background: #fffdf7; }
 .one-off-title { display: inline-flex; align-items: center; gap: 6px; }
