@@ -18,6 +18,8 @@ const isOneOff = ref(props.expense.isOneOff)
 const note = ref(props.expense.note ?? '')
 const dateTime = ref(formatDateTimeInput(props.expense.timestamp))
 const errorMessage = ref('')
+const leftCategories = computed(() => categories.filter((category) => category.id !== 'subscription'))
+const subscriptionCategory = computed(() => categories.find((category) => category.id === 'subscription')!)
 const isOneOffEditable = computed(() => canToggleOneOff(categoryId.value))
 const effectiveIsOneOff = computed(() => resolveOneOff(categoryId.value, isOneOff.value))
 
@@ -79,7 +81,7 @@ async function remove(): Promise<void> {
           <span class="form-label">分类</span>
           <div class="modal-category-grid">
             <button
-              v-for="category in categories"
+              v-for="category in leftCategories"
               :key="category.id"
               class="modal-category-button"
               :class="{ selected: categoryId === category.id }"
@@ -92,6 +94,19 @@ async function remove(): Promise<void> {
             >
               <UiIcon :name="category.icon as IconName" :size="15" :stroke-width="2" />
               <span>{{ category.label }}</span>
+            </button>
+            <button
+              class="modal-category-button modal-category-subscription"
+              :class="{ selected: categoryId === subscriptionCategory.id }"
+              :style="{
+                '--cat-accent': subscriptionCategory.color,
+                '--cat-soft': subscriptionCategory.softColor
+              }"
+              type="button"
+              @click="categoryId = subscriptionCategory.id"
+            >
+              <UiIcon :name="subscriptionCategory.icon as IconName" :size="15" :stroke-width="2" />
+              <span>{{ subscriptionCategory.label }}</span>
             </button>
           </div>
         </div>

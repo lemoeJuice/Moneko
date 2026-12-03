@@ -138,18 +138,18 @@ const categoryStats = computed(() => categories.map((category) => {
       category,
       total,
       average: subscriptionDailyAverage.value,
-      detailText: ''
+      crowdOutCount: 0
     }
   }
   const metrics = computeCategoryDailyAverage(expensesInAvgWindow.value, category.id, averageDays.value)
-  const detailText = metrics.regularCount > 0 && metrics.totalCount > metrics.regularCount
-    ? `含 ${metrics.totalCount - metrics.regularCount} 笔一次性补位`
-    : ''
+  const crowdOutCount = metrics.regularCount > 0 && metrics.totalCount > metrics.regularCount
+    ? metrics.totalCount - metrics.regularCount
+    : 0
   return {
     category,
     total,
     average: metrics.average,
-    detailText
+    crowdOutCount
   }
 }))
 
@@ -251,12 +251,8 @@ function chartTick(ratio: number): string {
         <div>
           <div class="chart-metrics">
             <div class="chart-metric">
-              <span class="chart-metric-label">常规消费</span>
+              <span class="chart-metric-label">日常支出</span>
               <strong class="chart-total">{{ formatMoney(Math.round(periodTotal)) }}</strong>
-            </div>
-            <div class="chart-metric sub-metric">
-              <span class="chart-metric-label">订阅摊销</span>
-              <strong>{{ formatMoney(Math.round(subscriptionPeriodTotal)) }}</strong>
             </div>
             <div class="chart-metric one-off-metric">
               <span class="chart-metric-label">一次性</span>
@@ -271,7 +267,7 @@ function chartTick(ratio: number): string {
               </button>
             </span>
           </div>
-          <p class="section-subtitle">日常支出与订阅按天堆叠</p>
+          <p class="section-subtitle">按天、按分类堆叠</p>
         </div>
       </div>
 
@@ -344,10 +340,8 @@ function chartTick(ratio: number): string {
               <span class="summary-category-icon" :style="{ color: stat.category.color, backgroundColor: stat.category.softColor }">
                 <UiIcon :name="stat.category.icon as IconName" :size="13" :stroke-width="2.2" />
               </span>
-              <span class="summary-category-text">
-                <span>{{ stat.category.label }}</span>
-                <span v-if="stat.detailText" class="summary-category-hint">{{ stat.detailText }}</span>
-              </span>
+              <span>{{ stat.category.label }}</span>
+              <span v-if="stat.crowdOutCount > 0" class="crowd-out-pill">+{{ stat.crowdOutCount }}</span>
             </span>
             <span class="summary-amount">{{ formatMoney(Math.round(stat.average)) }}</span>
             <span class="summary-amount">{{ formatMoney(Math.round(stat.total)) }}</span>
@@ -418,9 +412,18 @@ function chartTick(ratio: number): string {
   border-radius: 7px;
   flex-shrink: 0;
 }
-.summary-category-text { display: flex; flex-direction: column; min-width: 0; }
-.summary-category-hint { font-size: 10px; font-weight: 600; color: var(--muted); }
-.sub-metric strong { color: #2f8a93; }
+.crowd-out-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 6px;
+  border-radius: 999px;
+  border: 1px solid #eed69d;
+  background: #fdf5e2;
+  color: #9c7128;
+  font-size: 10px;
+  font-weight: 750;
+  line-height: 1.3;
+}
 .sub-total { margin: 6px 0 14px; color: #2f8a93; font-size: 26px; font-weight: 850; letter-spacing: -.05em; }
 .sub-amount { color: #2f8a93; font-size: 13px; font-weight: 800; white-space: nowrap; }
 .one-off-row { width: 100%; border: 0; background: transparent; text-align: left; }

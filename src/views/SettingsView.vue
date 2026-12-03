@@ -9,8 +9,6 @@ import UiIcon from '../components/UiIcon.vue'
 const expenseStore = useExpenseStore()
 const settingsStore = useSettingsStore()
 const fileInput = ref<HTMLInputElement>()
-const statusMessage = ref('')
-const isError = ref(false)
 const isCheckingUpdate = ref(false)
 const periodStartDays = Array.from({ length: 28 }, (_, index) => index + 1)
 const appVersion = __APP_VERSION__
@@ -32,12 +30,10 @@ function download(content: BlobPart, filename: string, type: string): void {
 function exportJson(): void {
   const content = JSON.stringify(createBackup(expenseStore.expenses), null, 2)
   download(content, `moneko-backup-${new Date().toISOString().slice(0, 10)}.json`, 'application/json')
-  setStatus('JSON 备份已导出', false)
 }
 
 function exportCsv(): void {
   download(createCsv(expenseStore.expenses), `moneko-expenses-${new Date().toISOString().slice(0, 10)}.csv`, 'text/csv;charset=utf-8')
-  setStatus('CSV 已导出', false)
 }
 
 function openFilePicker(): void {
@@ -54,18 +50,9 @@ async function importJson(event: Event): Promise<void> {
     const payload = parseBackup(await file.text())
     if (expenseStore.expenseCount > 0 && !window.confirm(`恢复备份会替换当前 ${expenseStore.expenseCount} 笔记录，确定继续吗？`)) return
     await expenseStore.replaceExpenses(payload.expenses)
-    setStatus(`已恢复 ${payload.expenses.length} 笔记录`, false)
-  } catch (error) {
-    setStatus(error instanceof Error ? error.message : '恢复失败，请检查文件', true)
+  } catch {
+    // Import failure is ignored when status feedback is omitted
   }
-}
-
-function setStatus(message: string, error: boolean): void {
-  statusMessage.value = message
-  isError.value = error
-  window.setTimeout(() => {
-    if (statusMessage.value === message) statusMessage.value = ''
-  }, 3500)
 }
 
 async function checkForUpdates(): Promise<void> {
@@ -106,7 +93,6 @@ function changePeriodStartDay(event: Event): void {
           <button class="secondary-button" type="button" @click="openFilePicker">恢复 JSON</button>
           <input ref="fileInput" class="file-input" type="file" accept="application/json,.json" @change="importJson" />
         </div>
-        <p v-if="statusMessage" class="status-message" :class="{ 'status-error': isError }">{{ statusMessage }}</p>
       </section>
 
       <section class="card setting-card">
