@@ -700,11 +700,11 @@ button:focus-visible, input:focus-visible, textarea:focus-visible {
 }
 .modal-fade-enter-active,
 .modal-fade-leave-active {
-  transition: opacity .18s ease;
+  transition: opacity .22s ease;
 }
 .modal-fade-enter-active .modal,
 .modal-fade-leave-active .modal {
-  transition: opacity .18s ease, transform .18s ease;
+  transition: transform .22s ease;
 }
 .modal-fade-enter-from,
 .modal-fade-leave-to {
@@ -712,8 +712,7 @@ button:focus-visible, input:focus-visible, textarea:focus-visible {
 }
 .modal-fade-enter-from .modal,
 .modal-fade-leave-to .modal {
-  opacity: 0;
-  transform: scale(0.985);
+  transform: scale(0.98);
 }
 
 .list-fade-enter-active,

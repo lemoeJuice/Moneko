@@ -9,10 +9,7 @@ import UiIcon, { type IconName } from './UiIcon.vue'
 import type { Expense } from '../types'
 
 const props = defineProps<{ selectedDate: string }>()
-const emit = defineEmits<{
-  added: [expense: Expense]
-  invalid: [message: string]
-}>()
+const emit = defineEmits<{ added: [expense: Expense] }>()
 const expenseStore = useExpenseStore()
 
 const amount = ref('')
@@ -37,7 +34,6 @@ function setScheduleVisibility(): void {
 async function save(categoryId: Expense['categoryId']): Promise<void> {
   const cents = parseAmountInput(amount.value)
   if (cents === null) {
-    emit('invalid', '先输入一个有效金额')
     amountInput.value?.focus()
     return
   }

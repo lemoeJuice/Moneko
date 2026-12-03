@@ -15,8 +15,6 @@ const emit = defineEmits<{ edit: [expense: Expense] }>()
 const expenseStore = useExpenseStore()
 const selectedDate = ref(toDateKey())
 const toastVisible = ref(false)
-const toastMessage = ref('')
-const toastActionLabel = ref<string | undefined>(undefined)
 const showQuickEntry = ref(false)
 let toastTimer: number | undefined
 
@@ -35,12 +33,10 @@ function goToToday(): void {
   selectedDate.value = toDateKey()
 }
 
-function showToast(message: string, actionLabel?: string, duration = 4200): void {
-  toastMessage.value = message
-  toastActionLabel.value = actionLabel
+function showToast(): void {
   toastVisible.value = true
   if (toastTimer) window.clearTimeout(toastTimer)
-  toastTimer = window.setTimeout(() => { toastVisible.value = false }, duration)
+  toastTimer = window.setTimeout(() => { toastVisible.value = false }, 4200)
 }
 
 function dismissToast(): void {
@@ -56,11 +52,7 @@ function closeQuickEntry(): void {
 function handleAdded(): void {
   forceResetViewport()
   showQuickEntry.value = false
-  showToast('已记录，今天也照顾好自己', '撤销')
-}
-
-function handleInvalid(message: string): void {
-  showToast(message, undefined, 2800)
+  showToast()
 }
 
 async function undo(): Promise<void> {
@@ -126,8 +118,8 @@ onBeforeUnmount(() => {
     <Teleport to="body">
       <ToastNotice
         :visible="toastVisible && isActive"
-        :message="toastMessage"
-        :action-label="toastActionLabel"
+        message="已记录，今天也照顾好自己"
+        action-label="撤销"
         @action="undo"
         @dismiss="dismissToast"
       />
@@ -145,7 +137,7 @@ onBeforeUnmount(() => {
                 <UiIcon name="close" :size="17" :stroke-width="2.2" />
               </button>
             </div>
-            <QuickEntry :selected-date="selectedDate" @added="handleAdded" @invalid="handleInvalid" />
+            <QuickEntry :selected-date="selectedDate" @added="handleAdded" />
           </section>
         </div>
       </Transition>
