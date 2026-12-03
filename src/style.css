@@ -481,12 +481,12 @@ button:focus-visible, input:focus-visible, textarea:focus-visible {
 .chart-card { padding: 18px 14px 14px; }
 .chart-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; padding: 0 4px 12px; }
 .chart-heading > div { flex: 1; min-width: 0; }
-.chart-metrics { display: flex; width: 100%; align-items: baseline; flex-wrap: wrap; gap: 14px; }
-.chart-metric { display: flex; align-items: baseline; gap: 6px; }
-.chart-metric-label { color: var(--ink); font-size: 16px; font-weight: 800; letter-spacing: -.025em; }
+.chart-metrics { display: flex; width: 100%; align-items: baseline; flex-wrap: wrap; gap: 4px 10px; }
+.chart-metric { display: flex; align-items: baseline; gap: 5px; }
+.chart-metric-label { color: var(--ink); font-size: 15px; font-weight: 800; letter-spacing: -.025em; }
 .chart-total, .chart-metric strong { color: var(--blue-deep); font-size: 15px; font-weight: 800; }
 .one-off-metric strong { color: #a37a31; }
-.period-cycle-actions { display: inline-flex; gap: 4px; margin-left: auto; }
+.period-cycle-actions { display: inline-flex; flex-shrink: 0; gap: 4px; }
 .period-cycle-actions .icon-button { width: 30px; height: 30px; border-radius: 9px; }
 
 .chart-wrap { overflow: hidden; margin: 0 -2px; }

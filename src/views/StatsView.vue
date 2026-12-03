@@ -258,17 +258,17 @@ function chartTick(ratio: number): string {
               <span class="chart-metric-label">一次性</span>
               <strong>{{ formatMoney(oneOffTotal) }}</strong>
             </div>
-            <span class="period-cycle-actions" aria-label="切换统计周期">
-              <button class="icon-button" type="button" aria-label="上一个周期" @click="shiftCycle(-1)">
-                <UiIcon name="chevron-left" :size="15" :stroke-width="2.3" />
-              </button>
-              <button class="icon-button" type="button" aria-label="下一个周期" @click="shiftCycle(1)">
-                <UiIcon name="chevron-right" :size="15" :stroke-width="2.3" />
-              </button>
-            </span>
           </div>
-          <p class="section-subtitle">按天、按分类堆叠</p>
+          <p class="section-subtitle">含日常支出与订阅摊销，按天堆叠</p>
         </div>
+        <span class="period-cycle-actions" aria-label="切换统计周期">
+          <button class="icon-button" type="button" aria-label="上一个周期" @click="shiftCycle(-1)">
+            <UiIcon name="chevron-left" :size="15" :stroke-width="2.3" />
+          </button>
+          <button class="icon-button" type="button" aria-label="下一个周期" @click="shiftCycle(1)">
+            <UiIcon name="chevron-right" :size="15" :stroke-width="2.3" />
+          </button>
+        </span>
       </div>
 
       <div ref="chartWrap" class="chart-wrap">
