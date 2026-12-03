@@ -37,6 +37,7 @@ const initialRange = getDefaultPeriodRange(settingsStore.periodStartDay)
 const pickerStartKey = ref(initialRange.cycleStartKey)
 const pickerEndKey = ref(initialRange.cycleEndKey)
 const selectedDayKey = ref<string>()
+const cycleDirection = ref<-1 | 1>(1)
 
 const chartWidth = ref(360)
 const chartWrap = ref<HTMLElement | null>(null)
@@ -103,7 +104,7 @@ const chartDays = computed<ChartDay[]>(() => {
 
 const chartScaleMax = computed(() => getChartScaleMax(Math.max(0, ...chartDays.value.map((day) => day.total))))
 const periodTotal = computed(() => chartDays.value.reduce((sum, day) => sum + day.total, 0))
-const selectedDay = computed(() => chartDays.value.find((day) => day.key === selectedDayKey.value) ?? chartDays.value[chartDays.value.length - 1])
+const selectedDay = computed(() => chartDays.value.find((day) => day.key === selectedDayKey.value))
 const periodStartKey = statsStartKey
 const periodEndKey = statsEndKey
 
@@ -174,9 +175,14 @@ function changePickerRange(endpoint: 'start' | 'end'): void {
 }
 
 function shiftCycle(direction: -1 | 1): void {
+  cycleDirection.value = direction
   pickerStartKey.value = shiftPeriodEndpoint(pickerStartKey.value, direction, 'start')
   pickerEndKey.value = shiftPeriodEndpoint(pickerEndKey.value, direction, 'end')
   selectedDayKey.value = undefined
+}
+
+function toggleSelectedDay(key: string): void {
+  selectedDayKey.value = selectedDayKey.value === key ? undefined : key
 }
 
 watch([pickerStartKey, pickerEndKey], () => { selectedDayKey.value = undefined })
@@ -272,61 +278,72 @@ function chartTick(ratio: number): string {
       </div>
 
       <div ref="chartWrap" class="chart-wrap">
-        <svg class="chart-svg" :viewBox="`0 0 ${chartWidth} 240`" preserveAspectRatio="none" role="img" aria-label="日常支出分类堆叠柱状图">
-          <g v-for="ratio in [0, .5, 1]" :key="ratio">
-            <line class="chart-grid-line" :x1="chartLeft" :x2="chartWidth - chartRight" :y1="chartBottom - ratio * chartHeight" :y2="chartBottom - ratio * chartHeight" />
-            <text class="chart-axis-label" x="2" :y="chartBottom - ratio * chartHeight + 4">{{ chartTick(ratio) }}</text>
-          </g>
-          <g
-            v-for="(day, index) in chartDays"
-            :key="day.key"
-            class="chart-bar"
-            :class="{ selected: selectedDay?.key === day.key }"
-            role="button"
-            tabindex="0"
-            @click="selectedDayKey = day.key"
-            @keydown.enter="selectedDayKey = day.key"
+        <Transition :name="cycleDirection > 0 ? 'chart-cycle-next' : 'chart-cycle-prev'" mode="out-in">
+          <svg
+            :key="`${statsStartKey}-${statsEndKey}`"
+            class="chart-svg"
+            :viewBox="`0 0 ${chartWidth} 240`"
+            preserveAspectRatio="none"
+            role="img"
+            aria-label="日常支出分类堆叠柱状图"
           >
-            <rect
-              class="chart-hit-area"
+            <g v-for="ratio in [0, .5, 1]" :key="ratio">
+              <line class="chart-grid-line" :x1="chartLeft" :x2="chartWidth - chartRight" :y1="chartBottom - ratio * chartHeight" :y2="chartBottom - ratio * chartHeight" />
+              <text class="chart-axis-label" x="2" :y="chartBottom - ratio * chartHeight + 4">{{ chartTick(ratio) }}</text>
+            </g>
+            <g
+              v-for="(day, index) in chartDays"
+              :key="day.key"
+              class="chart-bar"
               :class="{ selected: selectedDay?.key === day.key }"
-              :x="barX(index) - 2"
-              :y="chartTop"
-              :width="barWidth() + 4"
-              :height="chartBottom - chartTop"
-              rx="4"
-            />
-            <rect
-              v-for="segment in day.segments"
-              :key="segment.categoryId"
-              :x="barX(index)"
-              :y="segmentY(day, segment)"
-              :width="barWidth()"
-              :height="segmentHeight(segment)"
-              :fill="getCategory(segment.categoryId).color"
-              rx="1.5"
-            />
-            <text v-if="shouldShowDateLabel(index)" class="chart-date-label" :x="barX(index) + barWidth() / 2" y="225" text-anchor="middle">{{ formatShortDate(day.key) }}</text>
-          </g>
-        </svg>
+              role="button"
+              tabindex="0"
+              @click="toggleSelectedDay(day.key)"
+              @keydown.enter="toggleSelectedDay(day.key)"
+            >
+              <rect
+                class="chart-hit-area"
+                :class="{ selected: selectedDay?.key === day.key }"
+                :x="barX(index) - 2"
+                :y="chartTop"
+                :width="barWidth() + 4"
+                :height="chartBottom - chartTop"
+                rx="4"
+              />
+              <rect
+                v-for="segment in day.segments"
+                :key="segment.categoryId"
+                :x="barX(index)"
+                :y="segmentY(day, segment)"
+                :width="barWidth()"
+                :height="segmentHeight(segment)"
+                :fill="getCategory(segment.categoryId).color"
+                rx="1.5"
+              />
+              <text v-if="shouldShowDateLabel(index)" class="chart-date-label" :x="barX(index) + barWidth() / 2" y="225" text-anchor="middle">{{ formatShortDate(day.key) }}</text>
+            </g>
+          </svg>
+        </Transition>
       </div>
 
-      <div v-if="selectedDay" class="chart-tip">
-        <div class="chart-tip-head">
-          <span>{{ formatDateHeading(selectedDay.key) }}</span>
-          <span class="chart-tip-total">{{ formatMoney(Math.round(selectedDay.total)) }}</span>
-        </div>
-        <div v-if="selectedDay.segments.length > 0" class="chart-tip-categories">
-          <span v-for="segment in selectedDay.segments" :key="segment.categoryId" class="chart-tip-category">
-            <span class="tip-category-icon" :style="{ color: getCategory(segment.categoryId).color }">
-              <UiIcon :name="getCategory(segment.categoryId).icon as IconName" :size="13" :stroke-width="2.2" />
+      <Transition name="chart-tip" mode="out-in">
+        <div v-if="selectedDay" :key="selectedDay.key" class="chart-tip">
+          <div class="chart-tip-head">
+            <span>{{ formatDateHeading(selectedDay.key) }}</span>
+            <span class="chart-tip-total">{{ formatMoney(Math.round(selectedDay.total)) }}</span>
+          </div>
+          <div v-if="selectedDay.segments.length > 0" class="chart-tip-categories">
+            <span v-for="segment in selectedDay.segments" :key="segment.categoryId" class="chart-tip-category">
+              <span class="tip-category-icon" :style="{ color: getCategory(segment.categoryId).color }">
+                <UiIcon :name="getCategory(segment.categoryId).icon as IconName" :size="13" :stroke-width="2.2" />
+              </span>
+              <span>{{ getCategory(segment.categoryId).label }}</span>
+              <b>{{ formatMoney(Math.round(segment.amount)) }}</b>
             </span>
-            <span>{{ getCategory(segment.categoryId).label }}</span>
-            <b>{{ formatMoney(Math.round(segment.amount)) }}</b>
-          </span>
+          </div>
+          <span v-else class="chart-tip-category">这一天没有常规消费</span>
         </div>
-        <span v-else class="chart-tip-category">这一天没有常规消费</span>
-      </div>
+      </Transition>
     </section>
 
     <section class="card summary-card section-block">
@@ -411,6 +428,29 @@ function chartTick(ratio: number): string {
 <style scoped>
 .chart-hit-area { fill: transparent; transition: fill .18s ease; }
 .chart-hit-area.selected { fill: rgba(85, 163, 218, 0.12); }
+.chart-cycle-next-enter-active,
+.chart-cycle-next-leave-active,
+.chart-cycle-prev-enter-active,
+.chart-cycle-prev-leave-active {
+  transition: opacity .16s ease, transform .16s ease;
+}
+.chart-cycle-next-enter-from,
+.chart-cycle-prev-leave-to {
+  opacity: 0;
+  transform: translateX(10px);
+}
+.chart-cycle-next-leave-to,
+.chart-cycle-prev-enter-from {
+  opacity: 0;
+  transform: translateX(-10px);
+}
+.chart-tip-enter-active { transition: opacity .16s ease, transform .16s ease; }
+.chart-tip-leave-active { transition: opacity .12s ease, transform .12s ease; }
+.chart-tip-enter-from,
+.chart-tip-leave-to {
+  opacity: 0;
+  transform: translateY(4px);
+}
 .chart-tip-category { display: inline-flex; align-items: center; gap: 4px; }
 .tip-category-icon { display: inline-flex; align-items: center; }
 .summary-category { display: flex; align-items: center; gap: 8px; min-width: 0; font-weight: 700; }
